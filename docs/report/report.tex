@@ -1,0 +1,361 @@
+\documentclass[a4paper,12pt, projekat]{etf}
+
+\usepackage[intlimits]{amsmath}
+\usepackage{amsmath, amsfonts, amssymb, graphicx}
+
+\usepackage[serbian]{babel}
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage{float}
+\usepackage{multirow}
+
+% Na nekim editorima umesto kodne stranice utf8 treba izabrati cp1250.
+
+\addto\captionsserbian{\renewcommand{\bibname}{Literatura}}
+
+\title{Detekcija engine-assisted šahovskih partija primenom mašinskog učenja}
+\author{Miloš Ikodinović}
+\indeks{}
+\date{jun 2026.}
+\mentor{prof.~dr Milan Bjelica}
+\predmet{Principi modernih telekomunikacija}
+
+\begin{document}
+
+\maketitle
+
+\begin{abstract}
+
+U radu je prikazan sistem za detekciju engine-assisted šahovskih partija primenom metoda mašinskog učenja. Formiran je skup podataka sastavljen od regularno odigranih partija (partija koje su odigrane između dva čoveka, bez asistencije šahovskih engine-a), partija generisanih pomoću Stockfish engine-a (alata) i partija koje simuliraju korišćenje šahovskog pomagala tokom igre. Iz svake partije izdvojeni su statistički atributi koji opisuju tok partije i korišćeni su kao ulaz u modele mašinskog učenja. U okruženju Weka [1] testirani su algoritmi J48, Random Forest, Naive Bayes i Logistic Regression. Najbolje rezultate ostvario je Random Forest algoritam sa tačnošću od preko 93\%. Dobijeni rezultati pokazuju da je uspešno moguće razlikovati regularne i engine-assisted partije korišćenjem relativno jednostavnih karakteristika izvedenih iz PGN formata.
+
+\end{abstract}
+
+\begin{keywords}
+
+mašinsko učenje, detekcija varanja, šah, klasifikacija
+
+\end{keywords}
+
+\tableofcontents
+\listoffigures
+\listoftables
+
+\chapter{Uvod}
+
+Razvojem internet tehnologija kao i online platformi šah je postao dostupniji, popularniji nego ikada, posebno tokom COVID-19 pandemije. Platforme kao što su Lichess [2] i Chess.com [3] omogućavaju milionima korisnika da svakodnevno igraju šah protiv protivnika iz različitih delova sveta. Pored brojnih prednosti koje ovakav način igranja donosi, javlja se i problem nepoštene igre, odnosno varanja i korišćenja šahovskih engine-a tokom partije.
+
+Savremeni šahovski engine-i, poput Stockfish-a, sposobni su da pronađu najbolje poteze u izuzetno kratkim vremenskim intervalima. Zbog toga igrač koji koristi šahovski engine tokom partije može ostvariti ogromnu prednost. Detekcija ovakvih partija predstavlja važan problem za organizatore raznih turnira, uključujući i najveće na svetu.
+
+Jedan od mogućih pristupa rešavanju ovog problema jeste primena metoda mašinskog učenja. Analizom velikog broja partija moguće je izdvojiti karakteristike koje razlikuju ljudsku igru od igre nastale pomoću šahovskog engine-a. Na osnovu tih karakteristika mogu se trenirati modeli sposobni da klasifikuju nove partije.
+
+Cilj ovog rada je razvoj sistema za detekciju engine-assisted šahovskih partija korišćenjem metoda mašinskog učenja. Kao skup podataka korišćene su stvarne partije preuzete sa platforme Lichess, kao i partije generisane pomoću Stockfish engine-a. Nakon izdvajanja relevantnih atributa izvršena je klasifikacija korišćenjem algoritama J48, Random Forest, Naive Bayes i Logistic Regression u okruženju Weka.
+
+U nastavku rada biće opisan korišćeni skup podataka, način generisanja partija koje simuliraju varanje, izdvojeni atributi, korišćeni algoritmi i ostvareni rezultati.
+
+\chapter{Skup podataka}
+
+Za potrebe ovog rada formiran je skup podataka koji se sastoji od ukupno 800 šahovskih partija. Pored osnovnog skupa od 800 partija, u dodatnim eksperimentima korišćeni su i skupovi od 2000 i 5000 partija. Skup je napravljen tako da sadrži približno jednak broj partija koje predstavljaju regularnu partiju šaha između dve osobe i partija koje simuliraju korišćenje šahovskog engine-a tokom igre.
+
+Struktura korišćenog skupa podataka prikazana je u tabeli 2.1.
+
+\begin{table}[h]
+	\centering
+	\label{tab:dataset800}
+	\begin{tabular}{|l|c|}
+		\hline
+		Tip partije & Broj\\
+		\hline
+		Regularne partije & 400\\
+		Engine-assisted partije & 200\\
+		Stockfish vs Stockfish & 200\\
+		\hline
+		Ukupno & 800\\
+		\hline
+	\end{tabular}
+	\caption{Struktura korišćenog skupa podataka}
+\end{table}
+
+\section{Regularne partije}
+
+Regularne partije preuzete su iz javno dostupne Lichess baze podataka. Iz velikog broja dostupnih partija nasumično je izdvojeno 400 partija koje predstavljaju primer regularne igre, odnosno normalne partije šaha koja je odigrana između dve osobe, bez korišćenja dodatnih alata (poput Stockfish-a). Ove partije korišćene su kao pozitivni primeri normalnog ponašanja igrača i označene su klasom \emph{human}.
+
+Prilikom izbora partija nisu korišćeni dodatni kriterijumi vezani za otvaranje, rezultat ili nivo igrača, kako bi skup podataka obuhvatio što raznovrsnije stilove igre i različite nivoe šahovskog znanja.
+
+\section{Engine vs Engine partije}
+
+Drugu grupu čine partije generisane automatski korišćenjem Stockfish šahovskog engine-a. U ovim partijama oba igrača koriste šahovski engine Stockfish, pa se svaka odluka tokom partije donosi na osnovu duboke analize pozicije.
+
+Ukupno je generisano 200 ovakvih partija. Pošto su svi potezi doneti na osnovu odluka koje je doneo šahovski engine, ovakve partije predstavljaju ekstremni slučaj korišćenja računarskih pomagala i označene su klasom \emph{cheat}.
+
+\section{Engine-assisted partije}
+
+Pored partija koje su u potpunosti generisane, odnosno odigrane od strane Stockfish alata, generisane su i partije koje bi trebalo da simuliraju realističniji pristup varanju. U ovom slučaju se približno 60\% poteza bira od strane Stockfish alata, a ostalih 40\% se bira među 5 najboljih poteza koje je šahovski engine predložio. Na ovaj način se simulira partija gde igrač povremeno koristi šahovski engine, ali ga ne koristi za svaki potez.
+
+Na ovaj način dobijaju se partije koje nisu potpuno u jednoj krajnosti, potpuno čovekolike niti potpuno računarske, ali ipak sadrže značajan broj indikatora da se koristio neki alat. Generisano je 200 ovakvih partija koje su označene klasom \emph{cheat}.
+
+Nakon spajanja svih podataka dobijen je konačan skup od 800 partija šaha, od čega 400 pripada klasi \emph{human}, a 400 klasi \emph{cheat}. Ovako konstruisan skup podataka korišćen je za izdvajanje atributa, odnosno parametara i treniranje modela mašinskog učenja.
+
+\newpage
+
+\section{Formiranje skupa podataka}
+
+Partije koje su prikupljene sa platforme Lichess i veštački generisane partije objedinjene su u jedinstven skup podataka korišćen za dalju analizu. Nakon obrade PGN dokumenta izdvojeni su odgovarajući statistički atributi i formiran je skup podataka u CSV formatu, koji je kompatibilan sa Weka alatom.
+
+Ukupan proces prikupljanja, obrade i klasifikacije podataka prikazan je na slici 2.1.
+Proces obuhvata prikupljanje postojećih partija, generisanje dodatnih engine-assisted partija, ekstrakciju atributa pomoću Python skripte, formiranje skupa podataka i konačnu klasifikaciju primenom algoritama mašinskog učenja u Weka alatu.
+
+\begin{figure}[H]
+	\centering
+	\includegraphics[width=\textwidth]{dijagram_toka.png}
+	\caption{Tok obrade podataka korišćen u radu}
+	\label{fig:dijagram_toka}
+	\end{figure}
+
+\chapter{Ekstrakcija atributa}
+
+Partije preuzete sa platforme Lichess bile su dostupne u PGN formatu. Za potrebe ovog rada razvijen je kratak Python kod koji korišćenjem biblioteke python-chess parsira PGN datoteke i iz njih izdvaja statističke parametre. Nakon obrade se čuvaju u CSV formatu, koji je kompatibilan sa Weka alatom. Na sličan način su generisane i veštačke partije korišćenjem Stockfish engine-a.
+
+\begin{table}[H]
+	\centering
+	\label{tab:primer_zapisa}
+	\begin{tabular}{|c|c|c|c|c|c|c|}
+		\hline
+		moves & captures & checks & castles & ... & check\_rate & label \\
+		\hline
+		81 & 21 & 4 & 2 & ... & 0.049 & human \\
+		\hline
+	\end{tabular}
+	\caption{Primer jednog zapisa u formiranom skupu podataka}
+\end{table}
+
+Radi preglednosti prikazan je samo deo atributa jednog zapisa nakon ekstrakcije podataka iz PGN formata.
+
+Nakon prikupljanja partija bilo je potrebno izdvojiti skup parametara koji će predstavljati ulaz u modele mašinskog učenja. Umesto analize kvaliteta svakog pojedinačnog poteza korišćene su jednostavne statističke karakteristike koje se mogu brzo izračunati direktno iz PGN formata.
+
+Za svaku partiju izdvojeni su parametri koji opisuju dinamiku igre, agresivnost, broj mogućih poteza i stanje figura tokom partije.
+
+\section{Korišćeni atributi}
+
+Iz svake partije izdvojeni su sledeći parametri:
+
+\begin{itemize}
+	\item broj odigranih poteza (\texttt{moves}),
+	\item ukupan broj uzimanja figura (\texttt{captures}),
+	\item ukupan broj šahova (\texttt{checks}),
+	\item broj rokada (\texttt{castles}),
+	\item broj promocija pešaka (\texttt{promotions}),
+	\item odnos uzimanja i ukupnog broja poteza (\texttt{capture\_rate}),
+	\item odnos šahova i ukupnog broja poteza (\texttt{check\_rate}),
+	\item odnos rokada i ukupnog broja poteza (\texttt{castle\_rate}),
+	\item prosečan broj legalnih poteza tokom partije (\texttt{avg\_legal\_moves}),
+	\item prosečan broj figura na tabli (\texttt{avg\_piece\_count}),
+	\item prosečna vrednost materijala na tabli (\texttt{avg\_material}).
+\end{itemize}
+
+Navedeni parametri izabrani su zbog male računske složenosti i mogućnosti da opišu stil igre bez potrebe za dubokom analizom pozicije pomoću šahovskog engine-a.
+
+Treba napomenuti da ovo nisu jedini mogući atributi koji se mogu koristiti za detekciju engine-assisted partija. U literaturi i na šahovskim platformama često se koriste i složeniji pokazatelji, poput poklapanja poteza sa preporukama šahovskog engine-a, prosečnog gubitka evaluacije nakon poteza (engl. centipawn loss) ili dubinske analize pozicija.
+
+Međutim, izračunavanje takvih atributa zahteva značajno više računarskih resursa, jer podrazumeva pokretanje šahovskog engine-a za veliki broj pozicija. Zbog toga su u ovom radu korišćeni jednostavniji statistički atributi koji se mogu izdvojiti direktno iz PGN formata, uz znatno manju računsku složenost.
+
+\section{Formiranje konačnog skupa podataka}
+
+Nakon izdvajanja parametara formirana je tabela u kojoj svaki red predstavlja jednu šahovsku partiju, dok kolone predstavljaju izdvojene parametre. Poslednja kolona sadrži oznaku klase (\texttt{label}) koja može imati vrednost \emph{human} ili \emph{cheat}.
+
+Konačni skup podataka sadrži ukupno 800 instanci i 11 atributa. Ovakva reprezentacija omogućava primenu standardnih algoritama mašinskog učenja dostupnih u alatu Weka bez dodatne obrade podataka.
+
+Dobijeni skup podataka sačuvan je u CSV formatu i korišćen je za izvođenje svih eksperimenata prikazanih u nastavku rada.
+
+\chapter{Korišćeni algoritmi}
+
+Za klasifikaciju šahovskih partija korišćeni su algoritmi dostupni u alatu Weka. Izabrani algoritmi pripadaju različitim grupama metoda mašinskog učenja kako bi se omogućilo poređenje njihovih performansi na posmatranom problemu.
+
+\section{J48}
+
+J48 predstavlja implementaciju C4.5 algoritma za izgradnju stabala odlučivanja. Model se formira tako što se skup podataka postepeno deli na manje grupe na osnovu parametara koji najbolje razdvajaju klase. Na svakom koraku bira se atribut koji pruža najviše informacija o  tome kojoj klasi pripada određeni primer.
+
+Prednost J48 algoritma jeste njegova preglednost i mogućnost objašnjavanja donetih odluka, zbog čega se često koristi kao početni model u problemima klasifikacije i analize podataka.
+
+\section{Random Forest}
+
+Random Forest predstavlja ansambl metodu koja koristi veći broj stabala odlučivanja. Svako stablo trenira se na drugačijim slučajno odabranom delu podataka i koristi različite podskupove parametara. Konačna odluka dobija se glasanjem svih stabala u šumi.
+
+Na taj način smanjuje se uticaj grešaka pojedinačnih stabala, a model obično ostvaruje veću tačnost i bolju sposobnost generalizacije. Zbog toga se Random Forest danas ubraja u najkorišćenije algoritme za klasifikaciju.
+
+\section{Naive Bayes}
+
+Naive Bayes je probabilistički klasifikator zasnovan na Bajesovoj teoremi. Algoritam procenjuje verovatnoću pripadnosti određenoj klasi na osnovu vrednosti atributa. Pri tome pretpostavlja da su svi atributi međusobno nezavisni, što u realnim problemima često nije potpuno ispunjeno. Uprkos ovoj pretpostavci, Naive Bayes često daje dobre rezultate.
+
+Prednost ovog algoritma je veoma brzo treniranje i mala računska složenost.
+
+\section{Logistic Regression}
+
+Logistička regresija predstavlja linearnu metodu klasifikacije koja procenjuje verovatnoću pripadnosti određenoj klasi. Na osnovu vrednosti atributa model izračunava verovatnoću da posmatrani primer pripada jednoj od klasa. Zbog svoje jednostavnosti i dobre interpretabilnosti logistička regresija se često koristi kao referentni model za poređenje sa složenijim metodama mašinskog učenja. Međutim, kod problema koji sadrže složene i nelinearne komponente njene performanse mogu biti slabije od ostalih naprednijih algoritama.
+
+\chapter{Eksperimenti i rezultati}
+\section{Eksperimentalno okruženje}
+
+Eksperimenti su izvršeni korišćenjem alata Weka. Kao ulaz korišćen je skup podataka koji sadrži ukupno 800 partija, pri čemu je 400 partija označeno klasom \emph{human}, a 400 klasom \emph{cheat}.
+
+Za procenu kvaliteta modela korišćena je stratifikovana 10-fold unakrsna validacija (10-fold cross-validation). Ovakav pristup omogućava pouzdaniju procenu performansi modela u poređenju sa jednostavnom podelom na trening i test skup.
+
+\section{Rezultati klasifikacije}
+
+Dobijeni rezultati prikazani su u tabeli 5.1.
+
+\begin{table}[h]
+	\centering
+	\label{tab:rezultati800}
+	\begin{tabular}{|l|c|c|}
+		\hline
+		Algoritam & Tačnost (\%) & ROC Area \\
+		\hline
+		J48 & 93.25 & 0.939 \\
+		Random Forest & 94.63 & 0.980 \\
+		Naive Bayes & 84.25 & 0.920 \\
+		Logistic Regression & 82.13 & 0.881 \\
+		\hline
+	\end{tabular}
+	\caption{Tačnost klasifikacije korišćenih algoritama}
+\end{table}
+
+ROC (Receiver Operating Characteristic) Area predstavlja meru kvaliteta klasifikatora, pri čemu veće vrednosti ukazuju na bolje razlikovanje klasa.
+
+Može se primetiti da su najbolje rezultate ostvarili J48 i Random Forest algoritam. Razlika između ova dva modela je veoma mala, dok su Naive Bayes i Logistic Regression ostvarili primetno slabije performanse.
+
+Najveću tačnost ostvario je Random Forest algoritam sa vrednošću od 94.63\%, zbog čega je izabran kao najbolji model na posmatranom skupu podataka.
+
+\begin{figure}[H]
+	\centering
+	\includegraphics[width=1.1\textwidth]{RandomForest_real.png}
+	\caption{Rezultati Random Forest klasifikatora}
+	\label{fig:rf}
+\end{figure}
+
+\subsection{Matrica konfuzije Random Forest modela}
+
+Radi detaljnije analize uspešnosti najboljeg klasifikatora prikazana je matrica konfuzije Random Forest modela.
+
+\begin{table}[H]
+	\centering
+	\label{tab:confusion}
+	\begin{tabular}{|c|c|c|}
+		\hline
+		Stvarna klasa & Predviđeno human & Predviđeno cheat \\
+		\hline
+		human & 389 & 11 \\
+		cheat & 32 & 368 \\
+		\hline
+	\end{tabular}
+	\caption{Matrica konfuzije Random Forest modela}
+\end{table}
+
+Model je tačno klasifikovao 757 od ukupno 800 partija. Posebno je značajno da je samo 11 od 400 regularnih partija pogrešno klasifikovao, što predstavlja grešku od samo 2.75\%.
+
+\section{Analiza značaja atributa}
+
+Pored klasifikacije izvršena je i analiza značaja atributa korišćenjem InfoGainAttributeEval metode dostupne u alatu Weka. Rezultati rangiranja atributa prikazani su na slici \ref{fig:infogain}.
+
+\begin{figure}[H]
+	\centering
+	\includegraphics[width=\textwidth]{Attributes.png}
+	\caption{Rangiranje atributa korišćenjem Information Gain metode}
+	\label{fig:infogain}
+\end{figure}
+
+Rezultati pokazuju da najveći doprinos klasifikaciji imaju atributi:
+
+\begin{itemize}
+	\item broj poteza (\texttt{moves}),
+	\item odnos rokada i ukupnog broja poteza (\texttt{castle\_rate}),
+	\item odnos šahova i ukupnog broja poteza (\texttt{check\_rate}),
+	\item odnos uzimanja figura i ukupnog broja poteza (\texttt{capture\_rate}),
+	\item prosečan broj figura na tabli (\texttt{avg\_piece\_count}).
+\end{itemize}
+
+Posebno se izdvaja atribut \texttt{moves}, koji je ostvario najveću Information Gain vrednost. To ukazuje da dužina partije predstavlja jedan od najvažnijih pokazatelja razlike između ljudskih i engine-assisted partija u posmatranom skupu podataka.
+
+Dobijeni rezultati potvrđuju da se korišćenjem jednostavnih statističkih karakteristika partije može ostvariti veoma dobra uspešnost klasifikacije.
+
+\section{Dodatni eksperimenti}
+
+Pored osnovnog eksperimenta izvršena je i analiza uticaja veličine skupa podataka na performanse klasifikatora. Formirani su skupovi sa 800, 2000 i 5000 partija, pri čemu je korišćen isti postupak izdvajanja atributa i evaluacije modela.
+
+\begin{table}[H]
+	\centering
+	\label{tab:velicina_skupa}
+	\small
+	\begin{tabular}{|l|c|c|c|c|c|c|}
+		\hline
+		\multirow{2}{*}{Algoritam}
+		& \multicolumn{2}{c|}{800 partija}
+		& \multicolumn{2}{c|}{2000 partija}
+		& \multicolumn{2}{c|}{5000 partija}\\
+		\cline{2-7}
+		& Tačnost & ROC
+		& Tačnost & ROC
+		& Tačnost & ROC\\
+		\hline
+		J48 & 93.25 & 0.939 & 92.50 & 0.945 & 92.78 & 0.951 \\
+		Random Forest & 94.63 & 0.980 & 93.05 & 0.977 & 93.56 & 0.978 \\
+		Naive Bayes & 84.25 & 0.920 & 83.85 & 0.911 & 80.92 & 0.895 \\
+		Logistic Regression & 82.13 & 0.881 & 79.70 & 0.868 & 78.60 & 0.860 \\
+		\hline
+	\end{tabular}
+	\caption{Uticaj veličine skupa podataka na performanse klasifikatora}
+\end{table}
+
+\begin{figure}[H]
+	\centering
+	\includegraphics[width=\textwidth]{grafik.png}
+	\caption{Uticaj veličine skupa podataka na tačnost klasifikatora}
+	\label{fig:grafik}
+\end{figure}
+
+Na slici \ref{fig:grafik} prikazan je uticaj veličina skupa podataka na performanse klasifikatora korišćenih u radu. Može se uočiti da Random Forest i J48 zadržavaju stabilnu tačnost sa povećanjem broja partija, u poređenju sa algoritmima Naive Bayes i Logistic Regression koji daju nešto slabije rezultate.
+
+Može se primetiti da povećanje veličine skupa podataka nije dovelo do značajnog pada performansi modela. Random Forest i J48 ostvarili su stabilnu tačnost veću od 92\% na svim posmatranim skupovima podataka, što ukazuje da korišćeni atributi uspešno opisuju razliku između ljudskih i engine-assisted partija.
+
+S druge strane, Naive Bayes i Logistic Regression ostvarili su nižu tačnost, ali su i njihove performanse ostale relativno stabilne sa povećanjem broja instanci.
+
+\chapter{Zaključak}
+
+U radu je razvijen sistem za detekciju engine-assisted šahovskih partija primenom metoda mašinskog učenja. Formiran je skup podataka koji sadrži regularne partije, partije generisane pomoću Stockfish engine-a i partije koje simuliraju korišćenje šahovskog engine-a tokom igre.
+
+Nakon izdvajanja relevantnih atributa izvršena je klasifikacija korišćenjem algoritama J48, Random Forest, Naive Bayes i Logistic Regression u okruženju Weka. Ovakvi rezultati ukazuju da se problem detekcije engine-assisted partija može uspešno rešavati i korišćenjem relativno jednostavnih atributa izvedenih direktno iz PGN formata. Dodatni eksperimenti na skupovima od 2000 i 5000 partija pokazali su da performanse modela ostaju stabilne i pri značajnom povećanju količine podataka.
+
+Analiza značaja atributa pokazala je da broj poteza, učestalost rokada i učestalost šahova predstavljaju najznačajnije pokazatelje za razlikovanje ljudskih i engine-assisted partija.
+
+Random Forest algoritam ostvario je najbolje rezultate sa tačnošću od 94.63\% i ROC površinom od 0.980, čime se pokazao kao najpogodniji model za rešavanje problema posmatranog u ovom radu.
+
+Dobijeni rezultati pokazuju da je moguće uspešno prepoznati partije koje sadrže elemente korišćenja šahovskog engine-a čak i bez duboke, detaljne analize kvaliteta svakog pojedinačnog poteza. Kao pravac budućeg razvoja može se razmotriti uključivanje naprednijih atributa zasnovanih na direktnoj analizi pozicija pomoću šahovskog engine-a, međutim za to su potrebni ogromni računarski resursi.
+
+Ovaj rad pokazuje da i relativno jednostavni statistički podaci mogu biti izuzetno korisni za uspešno razlikovanje regularno odigranih partija šaha i onih partija u kojima je korišćen šahovski engine.
+
+\begin{thebibliography}{10}
+\addcontentsline{toc}{chapter}{Literatura}
+
+\bibitem{weka}
+Weka Data Mining Software,
+https://www.cs.waikato.ac.nz/ml/weka/
+
+\bibitem{lichess}
+Lichess Database,
+https://database.lichess.org/
+
+\bibitem{stockfish}
+Stockfish Chess Engine,
+https://stockfishchess.org/
+
+\bibitem{russel}
+S. Russel, P. Norvig,
+\emph{Artificial Intelligence: A Modern Approach},
+Pearson, 2021.
+
+\bibitem{cpwiki}
+Chess Programming Wiki,
+https://www.chessprogramming.org/
+
+\end{thebibliography}
+
+\end{document}
