@@ -1,0 +1,361 @@
+\documentclass[aspectratio=169]{beamer}
+
+\mode<presentation>
+
+\usetheme{Madrid}
+\setbeamercovered{transparent}
+\usecolortheme{seahorse}
+
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage[serbian]{babel}
+\usepackage{times}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{array}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta,positioning,shapes.geometric}
+
+\newcommand{\safeincludegraphics}[2][]{%
+  \IfFileExists{#2}{\includegraphics[#1]{#2}}{%
+    \fbox{\begin{minipage}[c][0.45\textheight][c]{0.85\textwidth}\centering
+    Nedostaje slika: \texttt{#2}
+    \end{minipage}}%
+  }%
+}
+
+\title[Detekcija varanja u šahu \hspace{1em} {\scriptsize \insertframenumber\ / \inserttotalframenumber}]
+{\texorpdfstring{Početnički sistem za detekciju engine-assisted šahovskih partija\\[3ex]
+\small projekat iz predmeta\\Principi modernih telekomunikacija (IR3PMT)\\2026.}
+{Početnički sistem za detekciju engine-assisted šahovskih partija}}
+
+\author[M. Ikodinović --- IR3PMT 2026.]{\texorpdfstring{Miloš Ikodinović}{Miloš Ikodinović}}
+\date[]{}
+
+\begin{document}
+
+\begin{frame}
+  \titlepage
+\end{frame}
+
+\begin{frame}
+  \frametitle{Sadržaj}
+  \tableofcontents
+\end{frame}
+
+\section{Uvod}
+
+\begin{frame}
+\frametitle{Motivacija i cilj rada}
+
+\begin{block}{Motivacija}
+\begin{itemize}
+  \item Popularnost online šahovskih platformi stalno raste.
+  \item Sa rastom broja partija raste i broj pokušaja varanja.
+  \item Potrebni su sistemi koji mogu automatski da prepoznaju sumnjive partije.
+\end{itemize}
+\end{block}
+
+\begin{exampleblock}{Cilj projekta}
+Razviti početnički sistem koji na osnovu jednostavnih atributa razlikuje regularne i engine-assisted partije šaha.
+\end{exampleblock}
+
+\end{frame}
+
+\section{Skup podataka}
+
+\begin{frame}
+\frametitle{Skup podataka}
+
+\begin{columns}[T]
+\column{.48\textwidth}
+\begin{block}{Glavni izazov}
+Kako znati da li je u partiji korišćen šahovski engine?
+\end{block}
+
+\begin{itemize}
+  \item Korišćene su gotove partije sa interneta.
+  \item Deo partija je generisan pomoću Stockfish-a.
+  \item Ukupno je analizirano 800 partija.
+\end{itemize}
+
+\column{.48\textwidth}
+\begin{table}
+\centering
+\begin{tabular}{lr}
+\toprule
+Tip partije & Broj \\
+\midrule
+Regularne & 400 \\
+Engine-assisted & 200 \\
+Engine vs Engine & 200 \\
+\midrule
+Ukupno & 800 \\
+\bottomrule
+\end{tabular}
+\end{table}
+\end{columns}
+
+\end{frame}
+
+\begin{frame}
+\frametitle{Formiranje skupa podataka}
+
+\begin{center}
+\resizebox{!}{0.47\textheight}{%
+\begin{tikzpicture}[
+  every node/.style={font=\scriptsize},
+  box/.style={rectangle, rounded corners, draw, align=center, minimum height=0.52cm, minimum width=1.75cm},
+  widebox/.style={rectangle, rounded corners, draw, align=center, minimum height=0.52cm, minimum width=2.25cm},
+  arrow/.style={-{Latex}, thick}
+]
+\node[widebox] (a) at (0,1.05) {Gotove partije\\Lichess};
+\node[widebox] (b) at (4.2,1.05) {Stockfish\\generisanje};
+\node[widebox] (c) at (2.1,0) {PGN fajlovi};
+\node[widebox] (d) at (2.1,-1.05) {Python\\ekstrakcija atributa};
+\node[box] (e) at (0.25,-2.10) {CSV format};
+\node[box] (f) at (2.10,-2.10) {Weka};
+\node[box] (g) at (3.95,-2.10) {Rezultati};
+
+\draw[arrow] (a) -- (c);
+\draw[arrow] (b) -- (c);
+\draw[arrow] (c) -- (d);
+\draw[arrow] (d) -- (e);
+\draw[arrow] (e) -- (f);
+\draw[arrow] (f) -- (g);
+\end{tikzpicture}%
+}
+\end{center}
+
+\vspace{-0.6ex}
+\begin{alertblock}{Napomena}
+\scriptsize Weka ne podržava direktno PGN format, pa je bilo potrebno prebacivanje podataka u CSV.
+\end{alertblock}
+
+\end{frame}
+
+\section{Atributi i obrada}
+
+\begin{frame}
+\frametitle{Ekstrahovani atributi}
+
+\begin{columns}[T]
+\column{.5\textwidth}
+\begin{itemize}
+  \item Broj poteza
+  \item Broj uzimanja
+  \item Broj šahova
+  \item Broj rokada
+  \item Broj promocija pešaka
+  \item Odnos uzimanja i poteza
+\end{itemize}
+
+\column{.5\textwidth}
+\begin{itemize}
+  \item Odnos šahova i poteza
+  \item Odnos rokada i poteza
+  \item Prosečan broj legalnih poteza
+  \item Prosečan broj figura na tabli
+  \item Prosečna vrednost materijala
+  \item Label: human ili cheat
+\end{itemize}
+\end{columns}
+
+\end{frame}
+
+\begin{frame}
+\frametitle{Proces ekstrakcije}
+
+\begin{exampleblock}{Ulazni format}
+\centering
+\small
+\texttt{1. e4 g6 2. Nf3 Bg7 3. Bc4 ... 80. Kb8 Kc6 81. Ka8 Qb7\# 0-1}
+\end{exampleblock}
+
+\vspace{1ex}
+
+\begin{alertblock}{Izlazni CSV red}
+\centering
+\scriptsize
+\begin{tabular}{rrrrcr}
+\toprule
+moves & captures & checks & \dots & check\_rate & label \\
+\midrule
+81 & 21 & 4 & \dots & 0.049 & human \\
+\bottomrule
+\end{tabular}
+\end{alertblock}
+
+\end{frame}
+
+\section{Algoritmi}
+
+\begin{frame}
+\frametitle{Korišćeni algoritmi}
+
+\begin{block}{Algoritmi za klasifikaciju}
+\begin{itemize}
+  \item \alert{J48} --- stablo odlučivanja, jednostavno za interpretaciju.
+  \item \alert{Random Forest} --- više stabala odlučivanja, stabilan i precizan model.
+  \item \alert{Naive Bayes} --- brz model zasnovan na verovatnoćama.
+  \item \alert{Logistic Regression} --- računa verovatnoću pripadnosti klasi.
+\end{itemize}
+\end{block}
+
+\end{frame}
+
+\section{Rezultati}
+
+\begin{frame}
+\frametitle{Rezultati klasifikacije}
+
+\begin{table}
+\centering
+\begin{tabular}{lcc}
+\toprule
+Algoritam & Tačnost (\%) & ROC Area \\
+\midrule
+J48 & 93.25 & 0.939 \\
+Random Forest & 94.63 & 0.980 \\
+Naive Bayes & 84.25 & 0.920 \\
+Logistic Regression & 82.13 & 0.881 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{exampleblock}{Zaključak iz rezultata}
+Najbolji rezultat daje Random Forest, dok J48 daje malo slabiju tačnost, ali je lakši za objašnjavanje.
+\end{exampleblock}
+
+\end{frame}
+
+
+\begin{frame}
+\frametitle{Značaj atributa}
+
+\begin{columns}[T]
+\column{.48\textwidth}
+\begin{block}{Pitanje}
+Koji atributi najviše utiču na klasifikaciju partije?
+\end{block}
+
+\scriptsize
+\begin{tabular}{lc}
+\toprule
+Atribut & Značaj \\
+\midrule
+Moves & 0.7835 \\
+Castle\_rate & 0.6652 \\
+Check\_rate & 0.4654 \\
+Avg\_piece\_count & 0.3225 \\
+Captures & 0.2671 \\
+Avg\_material & 0.2638 \\
+\bottomrule
+\end{tabular}
+
+\column{.48\textwidth}
+\begin{exampleblock}{Najvažnije}
+Najveći InfoGain imaju broj poteza, odnos rokada i odnos šahova.
+\end{exampleblock}
+\end{columns}
+
+\end{frame}
+
+\begin{frame}
+\frametitle{WEKA prikaz: InfoGain}
+\begin{center}
+\safeincludegraphics[width=0.98\textwidth,height=0.72\textheight,keepaspectratio]{Attributes.png}
+\end{center}
+\end{frame}
+
+\begin{frame}
+\frametitle{Matrica konfuzije}
+
+\begin{table}
+\centering
+\begin{tabular}{lcc}
+\toprule
+Stvarna klasa & Predviđeno human & Predviđeno cheat \\
+\midrule
+Human & 389 & 11 \\
+Cheat & 32 & 368 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{block}{Tumačenje}
+\begin{itemize}
+  \item Ispravno klasifikovana human klasa: 97.25\%.
+  \item Ispravno klasifikovana cheat klasa: 92\%.
+  \item Većina regularnih i engine-assisted partija je uspešno prepoznata.
+\end{itemize}
+\end{block}
+
+\end{frame}
+
+\section{Dodatni eksperimenti}
+
+\begin{frame}
+\frametitle{Dodatni eksperimenti}
+
+\begin{block}{Stabilnost sistema}
+Ispitivano je kako se sistem ponaša kada se poveća količina podataka.
+\end{block}
+
+\begin{table}
+\centering
+\begin{tabular}{lccc}
+\toprule
+Ukupno partija & Regularne & Engine-assisted & Engine vs Engine \\
+\midrule
+800 & 400 & 200 & 200 \\
+2000 & 1000 & 500 & 500 \\
+5000 & 2500 & 1250 & 1250 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\end{frame}
+
+\begin{frame}
+\frametitle{Grafik stabilnosti sistema}
+\begin{center}
+\safeincludegraphics[width=0.98\textwidth,height=0.72\textheight,keepaspectratio]{grafik.png}
+\end{center}
+\end{frame}
+
+\section{Zaključak}
+
+\begin{frame}
+\frametitle{Zaključak}
+
+\begin{itemize}
+  \item Jednostavni atributi daju iznenađujuće dobre rezultate.
+  \item Moguće je relativno precizno razlikovati regularne i engine-assisted partije.
+  \item Random Forest daje najbolju tačnost u posmatranom eksperimentu.
+  \item Sistem ne može da zameni profesionalne anti-cheat sisteme, ali pokazuje dobru osnovnu ideju.
+\end{itemize}
+
+\end{frame}
+
+\begin{frame}
+\frametitle{Korisni linkovi i literatura}
+
+\small
+\begin{itemize}
+  \item \texttt{https://www.chess.com/cheating}
+  \item \texttt{https://database.lichess.org/}
+  \item \texttt{https://stockfishchess.org/}
+  \item \texttt{https://www.youtube.com/watch?v=o2hBrVsJ9\_k}
+\end{itemize}
+
+\end{frame}
+
+\begin{frame}
+\begin{center}
+\Huge HVALA NA PAŽNJI!\\[2ex]
+\Large PITANJA?
+\end{center}
+\end{frame}
+
+\end{document}

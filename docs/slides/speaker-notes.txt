@@ -1,0 +1,30 @@
+1. MOTIVACIJA I CILJ RADA
+Kao što znamo šah je jedna od najstarijih igara, a i najigranijih igara u celom čovečanstvu.
+Sa razvojem tehnologije i rađanjem interneta, dolazi do velike popularnosti u online šahovskih platformama.
+Sa velikim porastom online šahovskih platformi, osim brojnih benefita koja nam pružaju, dolazi i velik broj izazova - kao što je varanje u šahu.
+Zbog toga se povećava potreba za sistemima koji automatski detektuju korišćenje engine-a tokom šahovske partije.
+CILJ projekta nije rešavanje problema, već naučiti da se razlikuju regularne i engine-assisted partije.
+
+2.SKUP PODATAKA
+Već u ovom delu se javljaju prvi izazovi. Kako naći relevantne podatke? Kako znati da je u partiji korišćen engine?
+Skup podataka čini 800 šahovskih partija. U tih 800 partija koristimo 3 tipa/vrste partija, a to su: 1)regularne, 2)Engine vs engine i 3) Engine-assisted.
+1)Regularne dobijamo sa Lichess javno dostupne baze šahovskih partija
+2)Engine vs engine i engine-assisted uz pomoć Stockfish-a i Python-a.
+
+3.FORMIRANJE SKUPA PODATAKA
+1. Lichess regularne partije + sintetički generisane stockfish partije (PGN format)
+2. Uz pomoć Python-a vršimo ekstrakciju atributa i modifikujemo atribute
+3. Atribute ubacujemo u tabelu i pretvaramo u CSV format koji je kompatibilan sa Weka alatom
+4. Ubacujemo u Weka alat CSV datoteku sa podacima i analiziramo
+5. Rezultati i analiza
+
+4.EKSTRAKTOVANI ATRIBUTI
+
+5.PROCES EKSTRAKCIJE
+
+6.ALGORITMI
+J48 - Stablo odlučivanja, jednostavan za interpretacija
+Random Forest - Više stabala odlučivanja, visoka tačnost i robusnost
+Naive Bayes - Procenjuje verovatnoću da pripada nekoj klasi, brz jednostavan
+Liner Regression - Računa verovatnoću na osnovu atributa, brz
+
